@@ -4,6 +4,8 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using System.IO;
 
 namespace ConfectioneryManager.Models
 {
@@ -15,21 +17,42 @@ namespace ConfectioneryManager.Models
         public DbSet<ReleaseDate> ReleaseDates { get; set; }
         public DbSet<ReleaseLine> ReleaseLines { get; set; }
 
+        public ConfectioneryContext()
+        {
+        }
+        public ConfectioneryContext(DbContextOptions<ConfectioneryContext> options)
+            : base(options)
+        {
+        }
+
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            string connectionString =
-                "server=localhost;" +
-                "port=3306;" +
-                "database=confectionery;" +
-                "user=root;" +
-                "password=112116;" +
-                "charset=utf8mb4;" +
-                "SslMode=None";
+            if (!optionsBuilder.IsConfigured)
+            {
+                try
+                {
+                    var configuration = new ConfigurationBuilder()
+                        .SetBasePath(Directory.GetCurrentDirectory())
+                        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+                        .Build();
 
-            optionsBuilder.UseMySql(
-                connectionString,
-                ServerVersion.AutoDetect(connectionString)
-            );
+                    string connectionString = configuration.GetConnectionString("DefaultConnection");
+
+                    optionsBuilder.UseMySql(
+                        connectionString,
+                        ServerVersion.AutoDetect(connectionString),
+                        options => options.EnableRetryOnFailure(
+                            maxRetryCount: 3,
+                            maxRetryDelay: TimeSpan.FromSeconds(30),
+                            errorNumbersToAdd: null
+                        )
+                    );
+                }
+                catch (Exception ex)
+                {
+                    throw new Exception($"Ошибка при загрузке настроек подключения: {ex.Message}");
+                }
+            }
         }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -41,7 +64,6 @@ namespace ConfectioneryManager.Models
             modelBuilder.Entity<ReleaseDate>().ToTable("release_date");
             modelBuilder.Entity<ReleaseLine>().ToTable("release_lines");
             modelBuilder.Entity<Recipe>().ToTable("recipe");
-
             modelBuilder.Entity<Product>()
                 .HasKey(p => p.id_product);
 
@@ -56,17 +78,15 @@ namespace ConfectioneryManager.Models
 
             modelBuilder.Entity<Recipe>()
                 .HasKey(r => new { r.id_product, r.id_ingredient });
-
-            // ВАЖНО: Настраиваем связи для Recipe
             modelBuilder.Entity<Recipe>()
                 .HasOne(r => r.Product)
-                .WithMany(p => p.Recipes) // Если есть свойство Recipes в Product
+                .WithMany(p => p.Recipes)
                 .HasForeignKey(r => r.id_product)
                 .HasPrincipalKey(p => p.id_product);
 
             modelBuilder.Entity<Recipe>()
                 .HasOne(r => r.Ingredient)
-                .WithMany(i => i.Recipes) // Если есть свойство Recipes в Ingredient
+                .WithMany(i => i.Recipes)
                 .HasForeignKey(r => r.id_ingredient)
                 .HasPrincipalKey(i => i.id_ingredient);
         }

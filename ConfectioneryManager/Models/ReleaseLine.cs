@@ -7,7 +7,6 @@ namespace ConfectioneryManager.Models
     [Table("release_lines")]
     public class ReleaseLine
     {
-        // Составной ключ
         [Key, Column(Order = 0)]
         public long id_release { get; set; }
 
@@ -21,9 +20,5 @@ namespace ConfectioneryManager.Models
         [Required]
         [Column("quantity")]
         public long quantity { get; set; }
-
-        // НАВИГАЦИОННЫЕ СВОЙСТВА - УБИРАЕМ или исправляем
-        // public virtual ReleaseDate ReleaseDate { get; set; }
-        // public virtual Product Product { get; set; }
     }
 }

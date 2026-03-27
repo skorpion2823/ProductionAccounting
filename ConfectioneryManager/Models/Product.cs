@@ -20,8 +20,6 @@ namespace ConfectioneryManager.Models
         [Column("price")]
         [Required]
         public decimal price { get; set; }
-
-        // Навигационное свойство для рецептов
         public virtual ICollection<Recipe> Recipes { get; set; }
     }
 }
