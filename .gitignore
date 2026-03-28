@@ -367,3 +367,6 @@ appsettings.*.json
 secrets.json
 *.local
 *.user
+
+*.db
+app.db

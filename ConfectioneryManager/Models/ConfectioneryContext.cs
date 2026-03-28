@@ -1,11 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using System.IO;
 
 namespace ConfectioneryManager.Models
 {
@@ -19,7 +17,13 @@ namespace ConfectioneryManager.Models
 
         public ConfectioneryContext()
         {
+            if (!File.Exists("app.db"))
+            {
+                Database.EnsureCreated();
+                SeedData();
+            }
         }
+
         public ConfectioneryContext(DbContextOptions<ConfectioneryContext> options)
             : base(options)
         {
@@ -29,29 +33,47 @@ namespace ConfectioneryManager.Models
         {
             if (!optionsBuilder.IsConfigured)
             {
-                try
-                {
-                    var configuration = new ConfigurationBuilder()
-                        .SetBasePath(Directory.GetCurrentDirectory())
-                        .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
-                        .Build();
+                var configuration = new ConfigurationBuilder()
+                    .SetBasePath(Directory.GetCurrentDirectory())
+                    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+                    .Build();
 
-                    string connectionString = configuration.GetConnectionString("DefaultConnection");
+                string connectionString = configuration.GetConnectionString("DefaultConnection");
 
-                    optionsBuilder.UseMySql(
-                        connectionString,
-                        ServerVersion.AutoDetect(connectionString),
-                        options => options.EnableRetryOnFailure(
-                            maxRetryCount: 3,
-                            maxRetryDelay: TimeSpan.FromSeconds(30),
-                            errorNumbersToAdd: null
-                        )
-                    );
-                }
-                catch (Exception ex)
-                {
-                    throw new Exception($"Ошибка при загрузке настроек подключения: {ex.Message}");
-                }
+                optionsBuilder.UseSqlite(connectionString);
+            }
+        }
+
+        private void SeedData()
+        {
+            if (!Ingredients.Any())
+            {
+                Ingredients.AddRange(
+                    new Ingredient { ingredient = "Мука", price = 30 },
+                    new Ingredient { ingredient = "Яйца", price = 50 },
+                    new Ingredient { ingredient = "Молоко", price = 100 }
+                );
+                SaveChanges();
+            }
+
+            if (!Products.Any())
+            {
+                Products.AddRange(
+                    new Product { product = "Наполеон", price = 900 },
+                    new Product { product = "Прага", price = 1500 },
+                    new Product { product = "Муравейник", price = 1000 }
+                );
+                SaveChanges();
+            }
+
+            if (!Recipes.Any())
+            {
+                Recipes.AddRange(
+                    new Recipe { id_product = 1, id_ingredient = 1, number = 1, quantity = 400 },
+                    new Recipe { id_product = 1, id_ingredient = 2, number = 2, quantity = 50 },
+                    new Recipe { id_product = 1, id_ingredient = 3, number = 3, quantity = 50 }
+                );
+                SaveChanges();
             }
         }
 
@@ -64,6 +86,7 @@ namespace ConfectioneryManager.Models
             modelBuilder.Entity<ReleaseDate>().ToTable("release_date");
             modelBuilder.Entity<ReleaseLine>().ToTable("release_lines");
             modelBuilder.Entity<Recipe>().ToTable("recipe");
+
             modelBuilder.Entity<Product>()
                 .HasKey(p => p.id_product);
 
@@ -78,6 +101,7 @@ namespace ConfectioneryManager.Models
 
             modelBuilder.Entity<Recipe>()
                 .HasKey(r => new { r.id_product, r.id_ingredient });
+
             modelBuilder.Entity<Recipe>()
                 .HasOne(r => r.Product)
                 .WithMany(p => p.Recipes)
